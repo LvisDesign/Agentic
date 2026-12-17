@@ -1724,20 +1724,53 @@ export function App() {
     };
   }, [currentUser, myDeviceBookingIds, listings]);
 
-  // Sync Web Push (VAPID) subscription for signed-in users so lock-screen alerts work even when app is closed
+  // Sync Web Push (VAPID) subscription & record last_seen_at for 24h catch-up eligibility
   useEffect(() => {
     if (!currentUser || !currentUser.id || currentUser.id === 'GUEST_USER' || currentUser.id === 'DT-USR-GUEST') {
       return;
     }
 
     const persona = resolveUserPersona(currentUser);
-    syncUserPushSubscription(currentUser, persona).catch(() => {});
+    const ensurePushAndPresence = () => {
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        autoEnableNotifications()
+          .then((perm) => {
+            if (perm === 'granted') {
+              syncUserPushSubscription(currentUser, persona).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      } else {
+        syncUserPushSubscription(currentUser, persona).catch(() => {});
+      }
 
-    const onFocus = () => {
-      syncUserPushSubscription(currentUser, persona).catch(() => {});
+      // Throttle last_seen_at cloud heartbeat to once every 30 minutes
+      try {
+        const pingKey = `setlla_last_seen_ping_${currentUser.id}`;
+        const lastPing = Number(localStorage.getItem(pingKey) || 0);
+        if (Date.now() - lastPing > 30 * 60 * 1000 && isSupabaseConfigured()) {
+          localStorage.setItem(pingKey, String(Date.now()));
+          const client = getSupabaseClient();
+          const baseKyc = currentUser.kycDocuments && typeof currentUser.kycDocuments === 'object' ? currentUser.kycDocuments : {};
+          const prevMeta = (baseKyc as any)._meta || {};
+          client
+            .from('platform_users')
+            .update({
+              kyc_documents: {
+                ...baseKyc,
+                _meta: { ...prevMeta, last_seen_at: new Date().toISOString() },
+              },
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', currentUser.id)
+            .then(() => {}, () => {});
+        }
+      } catch {}
     };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+
+    ensurePushAndPresence();
+    window.addEventListener('focus', ensurePushAndPresence);
+    return () => window.removeEventListener('focus', ensurePushAndPresence);
   }, [currentUser]);
 
   // Catch-up Persona Notifications:
