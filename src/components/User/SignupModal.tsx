@@ -41,6 +41,7 @@ import { CustomDropdown } from '../UI/CustomDropdown';
 import { ModalPortal } from '../UI/ModalPortal';
 import { WhatsAppIcon } from '../UI/WhatsAppIcon';
 import { DELTA_CITY_OPTIONS } from '../../data/deltaCities';
+import { getCityOptionsForState } from '../../data/nigeriaLocations';
 import { usePWA } from '../../utils/pwa';
 import { isLocalUrl } from '../../utils/environment';
 import { 
@@ -242,6 +243,7 @@ export const SignupModal: React.FC<SignupModalProps> = ({
         setShowAgentPassword(false);
         setAgentCitySelection('');
         setAgentCity('');
+        setAgentCities([]);
         setCustomAgentCity('');
         setAgentCac('');
         setShowOptionalTenantFields(false);
@@ -281,6 +283,7 @@ export const SignupModal: React.FC<SignupModalProps> = ({
   const [showAgentConfirmPassword, setShowAgentConfirmPassword] = useState(false);
   const [agentState, setAgentState] = useState('Delta State');
   const [agentCity, setAgentCity] = useState('');
+  const [agentCities, setAgentCities] = useState<string[]>([]);
   const [agentCitySelection, setAgentCitySelection] = useState('');
   const [customAgentCity, setCustomAgentCity] = useState('');
   const [agentCac, setAgentCac] = useState('');
@@ -567,11 +570,11 @@ export const SignupModal: React.FC<SignupModalProps> = ({
       formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    const resolvedCity = agentState === 'Delta State'
-      ? (agentCitySelection === 'Others' ? customAgentCity.trim() : (agentCitySelection || agentCity))
-      : agentCity.trim();
-    if (!resolvedCity) {
-      setSignupError(agentCitySelection === 'Others' ? 'Please enter your custom city or town name.' : 'Please select or enter your operating city.');
+    const fallbackSingle =
+      agentCitySelection === 'Others' ? customAgentCity.trim() : (agentCitySelection || agentCity.trim());
+    const combinedCities = agentCities.length > 0 ? agentCities : (fallbackSingle ? [fallbackSingle] : []);
+    if (combinedCities.length === 0) {
+      setSignupError('Please select or type at least one operating city.');
       formScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -643,9 +646,12 @@ export const SignupModal: React.FC<SignupModalProps> = ({
       }
       setDuplicateError(null);
 
-      const resolvedCity = agentState === 'Delta State'
-        ? (agentCitySelection === 'Others' ? (customAgentCity.trim() || 'Others') : (agentCitySelection || agentCity || 'Asaba'))
-        : (agentCity.trim() || 'Asaba');
+      const fallbackSingle =
+        agentCitySelection === 'Others'
+          ? customAgentCity.trim() || 'Others'
+          : agentCitySelection || agentCity.trim() || 'Asaba';
+      const resolvedCity =
+        agentCities.length > 0 ? agentCities.join(', ') : fallbackSingle;
 
       const finalWhatsapp = normalizedWhatsapp;
 
@@ -2163,32 +2169,23 @@ export const SignupModal: React.FC<SignupModalProps> = ({
                                 </span>
                               )}
                             </div>
-                            {seekerState === 'Delta State' ? (
-                              <CustomDropdown
-                                options={SIGNUP_DELTA_CITY_OPTIONS}
-                                value={seekerCity}
-                                onChange={(c) => {
-                                  setSeekerCity(c);
-                                  if (signupError) setSignupError(null);
-                                }}
-                                placeholder="Select City"
-                                icon={<MapPin className="w-3.5 h-3.5 text-[#70798C]" />}
-                                variant="form"
-                                allowCustomInput={false}
-                              />
-                            ) : (
-                              <input
-                                type="text"
-                                required
-                                placeholder={`e.g. City in ${seekerState}`}
-                                value={seekerCity}
-                                onChange={(e) => {
-                                  setSeekerCity(e.target.value);
-                                  if (signupError) setSignupError(null);
-                                }}
-                                className="w-full px-3 py-2 bg-white border border-[#E5E7EB] rounded-xl text-xs sm:text-sm text-[#000004] placeholder:text-[#70798C]/60 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#342A21]/20 focus:border-[#342A21] transition-all font-medium"
-                              />
-                            )}
+                            <CustomDropdown
+                              options={
+                                seekerState === 'Delta State'
+                                  ? SIGNUP_DELTA_CITY_OPTIONS
+                                  : getCityOptionsForState(seekerState)
+                              }
+                              value={seekerCity}
+                              onChange={(c) => {
+                                setSeekerCity(c);
+                                if (signupError) setSignupError(null);
+                              }}
+                              placeholder={`Select or type city in ${seekerState}`}
+                              icon={<MapPin className="w-3.5 h-3.5 text-[#70798C]" />}
+                              variant="form"
+                              allowCustomInput={true}
+                              customSearchSubtitle="Tap to use custom city"
+                            />
                           </div>
                         </div>
 
@@ -2551,10 +2548,10 @@ export const SignupModal: React.FC<SignupModalProps> = ({
                               value={agentState}
                               onChange={(val) => {
                                 setAgentState(val);
-                                if (val !== 'Delta State') {
-                                  setAgentCitySelection('');
-                                  setAgentCity('');
-                                }
+                                setAgentCitySelection('');
+                                setAgentCity('');
+                                setAgentCities([]);
+                                setCustomAgentCity('');
                                 if (signupError) setSignupError(null);
                               }}
                               label={selectedPersona === 'employer' ? 'Office State' : 'Operating State'}
@@ -2567,63 +2564,104 @@ export const SignupModal: React.FC<SignupModalProps> = ({
                               <label className="text-xs font-semibold text-[#70798C]">
                                 {selectedPersona === 'employer'
                                   ? 'Office City'
-                                  : 'Operating City'}
+                                  : 'Operating Cities'}
                               </label>
-                              {agentCitySelection && agentCitySelection !== 'Others' && (
+                              {agentCities.length > 0 && (
                                 <span className="text-[10px] text-[#70798C] font-semibold">
-                                  {agentCitySelection}
+                                  {agentCities.length} selected
                                 </span>
                               )}
                             </div>
-                            {agentState === 'Delta State' ? (
-                              <div className="space-y-1.5">
-                                <CustomDropdown
-                                  options={SIGNUP_DELTA_CITY_OPTIONS}
-                                  value={agentCitySelection}
-                                  onChange={(val) => {
-                                    setAgentCitySelection(val);
-                                    if (val !== 'Others') {
-                                      setAgentCity(val);
-                                    } else {
-                                      setAgentCity(customAgentCity || '');
-                                    }
-                                    if (signupError) setSignupError(null);
-                                  }}
-                                  placeholder="Select City"
-                                  icon={<MapPin className="w-3.5 h-3.5 text-[#70798C]" />}
-                                  variant="form"
-                                  allowCustomInput={false}
-                                />
-                                {agentCitySelection === 'Others' && (
-                                  <div className="animate-fade-in">
-                                    <input
-                                      type="text"
-                                      required
-                                      placeholder="Enter town or community name"
-                                      value={customAgentCity}
-                                      onChange={(e) => {
-                                        setCustomAgentCity(e.target.value);
-                                        setAgentCity(e.target.value);
-                                        if (signupError) setSignupError(null);
-                                      }}
-                                      className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] focus:border-[#342A21] text-xs sm:text-sm text-[#000004] outline-none bg-white font-medium"
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <input
-                                type="text"
-                                required
-                                placeholder={`e.g. City in ${agentState}`}
-                                value={agentCity}
-                                onChange={(e) => {
-                                  setAgentCity(e.target.value);
+                            <div className="space-y-1.5">
+                              <CustomDropdown
+                                options={
+                                  agentState === 'Delta State'
+                                    ? SIGNUP_DELTA_CITY_OPTIONS
+                                    : getCityOptionsForState(agentState)
+                                }
+                                value={agentCitySelection}
+                                onChange={(val) => {
+                                  if (val === 'Others') {
+                                    setAgentCitySelection('Others');
+                                    return;
+                                  }
+                                  const clean = val.trim();
+                                  if (clean) {
+                                    setAgentCities((prev) =>
+                                      prev.some((c) => c.toLowerCase() === clean.toLowerCase())
+                                        ? prev
+                                        : [...prev, clean]
+                                    );
+                                    setAgentCity(clean);
+                                    setAgentCitySelection('');
+                                  }
                                   if (signupError) setSignupError(null);
                                 }}
-                                className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] focus:border-[#342A21] text-xs sm:text-sm text-[#000004] outline-none bg-white font-medium"
+                                placeholder={
+                                  agentCities.length > 0
+                                    ? 'Add another city or type...'
+                                    : `Select or type city in ${agentState}`
+                                }
+                                icon={<MapPin className="w-3.5 h-3.5 text-[#70798C]" />}
+                                variant="form"
+                                allowCustomInput={true}
+                                customSearchSubtitle="Tap to add custom city"
                               />
-                            )}
+                              {agentCitySelection === 'Others' && (
+                                <div className="flex gap-1.5 animate-fade-in">
+                                  <input
+                                    type="text"
+                                    placeholder="Type city or town name"
+                                    value={customAgentCity}
+                                    onChange={(e) => {
+                                      setCustomAgentCity(e.target.value);
+                                      setAgentCity(e.target.value);
+                                      if (signupError) setSignupError(null);
+                                    }}
+                                    className="flex-1 px-3 py-2 rounded-xl border border-[#E5E7EB] focus:border-[#342A21] text-xs sm:text-sm text-[#000004] outline-none bg-white font-medium"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const clean = customAgentCity.trim();
+                                      if (!clean) return;
+                                      setAgentCities((prev) =>
+                                        prev.some((c) => c.toLowerCase() === clean.toLowerCase())
+                                          ? prev
+                                          : [...prev, clean]
+                                      );
+                                      setCustomAgentCity('');
+                                      setAgentCitySelection('');
+                                    }}
+                                    className="px-3 py-2 rounded-xl bg-[#000004] text-white text-xs font-bold cursor-pointer shrink-0"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              )}
+                              {agentCities.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                  {agentCities.map((c) => (
+                                    <span
+                                      key={c}
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FAF8F5] border border-[#E5E7EB] text-[11px] font-semibold text-[#000004]"
+                                    >
+                                      {c}
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setAgentCities((prev) => prev.filter((item) => item !== c))
+                                        }
+                                        className="text-[#70798C] hover:text-red-600 cursor-pointer"
+                                        aria-label={`Remove ${c}`}
+                                      >
+                                        <X className="w-3 h-3" />
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
 
