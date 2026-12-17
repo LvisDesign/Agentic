@@ -19,17 +19,15 @@ import { PropertyListing, DeltaCity, PropertyType, NigerianState, UserProfile } 
 import { formatNaira, formatCurrencyInput, parseCurrencyInput } from '../../utils/formatters';
 import { CustomDropdown, DropdownOption } from '../UI/CustomDropdown';
 import { DELTA_CITY_OPTIONS } from '../../data/deltaCities';
+import { ACTIVE_NIGERIAN_STATES, getCityOptionsForState, getCitiesForState } from '../../data/nigeriaLocations';
 import { processUploadedFile, DEFAULT_FALLBACK_IMAGE } from '../../utils/mediaStorage';
 import { ModalPortal } from '../UI/ModalPortal';
 import { getAdPricing } from '../../services/adminService';
 
-const NIGERIAN_STATE_OPTIONS: DropdownOption[] = [
-  { value: 'Delta State', label: 'Delta State' },
-  { value: 'Edo State', label: 'Edo State', badge: 'Soon', disabled: true },
-  { value: 'Rivers State', label: 'Rivers State', badge: 'Soon', disabled: true },
-  { value: 'Lagos State', label: 'Lagos State', badge: 'Soon', disabled: true },
-  { value: 'Abuja (FCT)', label: 'Abuja (FCT)', badge: 'Soon', disabled: true },
-];
+const NIGERIAN_STATE_OPTIONS: DropdownOption[] = ACTIVE_NIGERIAN_STATES.map((st) => ({
+  value: st,
+  label: st,
+}));
 
 const PROPERTY_TYPE_OPTIONS: DropdownOption[] = [
   { value: 'Self-contain', label: 'Self-contain' },
@@ -542,7 +540,13 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                     <CustomDropdown
                       options={NIGERIAN_STATE_OPTIONS}
                       value={selectedState}
-                      onChange={(val) => setSelectedState(val as NigerianState)}
+                      onChange={(val) => {
+                        setSelectedState(val as NigerianState);
+                        const stateCities = getCitiesForState(val);
+                        if (stateCities.length > 0 && !stateCities.includes(city)) {
+                          setCity(stateCities[0] as DeltaCity);
+                        }
+                      }}
                       headerTitle="Select State"
                       variant="form"
                       allowCustomInput={false}
@@ -552,7 +556,11 @@ export const CreateListingModal: React.FC<CreateListingModalProps> = ({
                   <div className="min-w-0">
                     <label className="text-[11px] font-semibold text-[#70798C] block mb-1">City / Town</label>
                     <CustomDropdown
-                      options={DELTA_CITY_OPTIONS}
+                      options={
+                        selectedState === 'Delta State'
+                          ? DELTA_CITY_OPTIONS
+                          : getCityOptionsForState(selectedState)
+                      }
                       value={city}
                       onChange={(val) => setCity(val as DeltaCity)}
                       headerTitle="Select City"

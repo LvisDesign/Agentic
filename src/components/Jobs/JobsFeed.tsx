@@ -38,6 +38,7 @@ import {
   isDemoOrTestJob 
 } from '../../services/jobService';
 import { isListingVisibleInPublicFeed } from '../../utils/listingLifecycle';
+import { getCityOptionsForState } from '../../data/nigeriaLocations';
 import { CustomDropdown } from '../UI/CustomDropdown';
 import { ShareSheetModal, SharePayload } from '../UI/ShareSheetModal';
 
@@ -226,7 +227,7 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search job titles, skills, or companies in Delta State..."
+              placeholder="Search job titles, skills, or companies across Nigeria..."
               className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl sm:rounded-2xl border border-[#EDDAA6] focus:outline-none focus:border-[#FFAD05] focus:ring-2 focus:ring-[#FFAD05]/15 bg-gradient-to-r from-white via-[#FFFDF8] to-[#FFF7E2] placeholder:text-[#70798C]"
             />
             {searchQuery && (
@@ -247,12 +248,8 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
               {/* Location Dropdown */}
               <CustomDropdown
                 options={[
-                  { value: 'All Delta Cities', label: 'All Cities', subtitle: 'All Delta State locations' },
-                  { value: 'Asaba', label: 'Asaba', subtitle: 'Capital City & Tech Hub' },
-                  { value: 'Warri', label: 'Warri', subtitle: 'Commercial & Oil Center' },
-                  { value: 'Effurun', label: 'Effurun', subtitle: 'Commercial District' },
-                  { value: 'Sapele', label: 'Sapele', subtitle: 'Industrial Corridor' },
-                  { value: 'Ughelli', label: 'Ughelli', subtitle: 'Delta Central' },
+                  { value: 'All Delta Cities', label: 'All Cities', subtitle: 'All active Nigerian cities' },
+                  ...getCityOptionsForState('All States'),
                 ]}
                 value={selectedCity}
                 onChange={setSelectedCity}

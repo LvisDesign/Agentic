@@ -763,7 +763,7 @@ export function App() {
   // Filter state
   const [selectedCity, setSelectedCity] = useState('All Delta Cities');
   const [selectedType, setSelectedType] = useState('All Property Types');
-  const [selectedState, setSelectedState] = useState('Delta State');
+  const [selectedState, setSelectedState] = useState('All States');
   const [maxRent, setMaxRent] = useState(5000000);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -3254,6 +3254,7 @@ export function App() {
 
   // Reset filters
   const handleResetFilters = () => {
+    setSelectedState('All States');
     setSelectedCity('All Delta Cities');
     setSelectedType('All Property Types');
     setMaxRent(5000000);

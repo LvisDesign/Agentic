@@ -607,13 +607,15 @@ export const INITIAL_LISTINGS: PropertyListing[] = [
 ];
 
 export { DELTA_CITIES } from './deltaCities';
+import { ACTIVE_NIGERIAN_STATES } from './nigeriaLocations';
 
 export const ALL_NIGERIAN_STATES = [
-  { value: 'Delta State', label: 'Delta State', disabled: false },
-  { value: 'Edo State (Expanding Soon)', label: 'Edo State', disabled: true, badge: 'Coming Soon' },
-  { value: 'Rivers State (Expanding Soon)', label: 'Rivers State', disabled: true, badge: 'Coming Soon' },
-  { value: 'Lagos State (Expanding Soon)', label: 'Lagos State', disabled: true, badge: 'Coming Soon' },
-  { value: 'Abuja FCT (Expanding Soon)', label: 'Abuja FCT', disabled: true, badge: 'Coming Soon' },
+  { value: 'All States', label: 'All Active States (22)', disabled: false },
+  ...ACTIVE_NIGERIAN_STATES.map((state) => ({
+    value: state,
+    label: state,
+    disabled: false,
+  })),
 ];
 
 export const PROPERTY_TYPES = [

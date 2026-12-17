@@ -1,9 +1,27 @@
-export type NigerianState = 
+export type NigerianState =
   | 'Delta State'
-  | 'Edo State'
-  | 'Rivers State'
   | 'Lagos State'
-  | 'Abuja (FCT)';
+  | 'Abuja (FCT)'
+  | 'Rivers State'
+  | 'Edo State'
+  | 'Ogun State'
+  | 'Oyo State'
+  | 'Osun State'
+  | 'Ondo State'
+  | 'Akwa Ibom State'
+  | 'Bayelsa State'
+  | 'Cross River State'
+  | 'Anambra State'
+  | 'Enugu State'
+  | 'Imo State'
+  | 'Abia State'
+  | 'Nasarawa State'
+  | 'Kwara State'
+  | 'Niger State'
+  | 'Plateau State'
+  | 'Kaduna State'
+  | 'Kano State'
+  | (string & {});
 
 export type DeltaCity = 
   | 'Asaba'

@@ -742,6 +742,7 @@ export interface CreateJobListingParams {
   title: string;
   companyName: string;
   companyLogo?: string;
+  state?: string;
   city: string;
   address: string;
   workplaceType: JobListing['workplaceType'];
@@ -782,7 +783,7 @@ export async function createJobListing(params: CreateJobListingParams): Promise<
     companyName: params.companyName.trim(),
     companyLogo: params.companyLogo,
     companyInitial: params.companyName.trim().slice(0, 2).toUpperCase() || 'SJ',
-    state: 'Delta State',
+    state: params.state?.trim() || 'Delta State',
     city: params.city,
     address: params.address.trim(),
     workplaceType: params.workplaceType,

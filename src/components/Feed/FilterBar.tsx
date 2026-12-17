@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DELTA_CITIES, ALL_NIGERIAN_STATES, PROPERTY_TYPES } from '../../data/mockListings';
 import { DELTA_ALL_TOWNS } from '../../data/deltaCities';
+import { getCityOptionsForState } from '../../data/nigeriaLocations';
 import { formatNaira } from '../../utils/formatters';
 import { AdvertStory } from '../../data/mockAdverts';
 import { CustomDropdown, DropdownOption } from '../UI/CustomDropdown';
@@ -212,24 +213,36 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       });
     });
 
-    // Predefined Standard Cities & Towns
-    DELTA_ALL_TOWNS.forEach((town) => {
-      opts.push({
-        value: town.value,
-        label: town.label,
-        subtitle: town.subtitle,
+    // Predefined Standard Cities & Towns for the selected state (or all active states)
+    if (selectedState === 'Delta State') {
+      DELTA_ALL_TOWNS.forEach((town) => {
+        opts.push({
+          value: town.value,
+          label: town.label,
+          subtitle: town.subtitle,
+        });
       });
-    });
+    } else {
+      getCityOptionsForState(selectedState).forEach((town) => {
+        opts.push({
+          value: town.value,
+          label: town.label,
+          subtitle: town.subtitle,
+        });
+      });
+    }
 
     return opts;
-  }, [postedAreas, selectedCity]);
+  }, [postedAreas, selectedCity, selectedState]);
 
   const activeFiltersCount = 
+    (selectedState !== 'All States' ? 1 : 0) +
     (selectedCity !== 'All Delta Cities' ? 1 : 0) +
     (selectedType !== 'All Property Types' ? 1 : 0) +
     (maxRent < 5000000 ? 1 : 0);
 
   const resetFilters = () => {
+    onSelectState('All States');
     onSelectCity('All Delta Cities');
     onSelectType('All Property Types');
     onSelectMaxRent(5000000);
@@ -531,7 +544,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 <CustomDropdown
                   options={ALL_NIGERIAN_STATES}
                   value={selectedState}
-                  onChange={onSelectState}
+                  onChange={(val) => {
+                    onSelectState(val);
+                    onSelectCity('All Delta Cities');
+                  }}
                   headerTitle="Select Nigerian State"
                   icon={<Building className="w-3.5 h-3.5 text-[#342A21]" />}
                   variant="form"

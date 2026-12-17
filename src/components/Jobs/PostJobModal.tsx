@@ -23,6 +23,7 @@ import { PaystackModal } from '../Booking/PaystackModal';
 import { formatNaira } from '../../utils/formatters';
 import { AdminCustomSelect, AdminSelectOption } from '../UI/AdminCustomSelect';
 import { ModalPortal } from '../UI/ModalPortal';
+import { ACTIVE_NIGERIAN_STATES, getCitiesForState } from '../../data/nigeriaLocations';
 
 interface PostJobModalProps {
   isOpen: boolean;
@@ -31,7 +32,10 @@ interface PostJobModalProps {
   onJobCreated: (newJob: JobListing) => void;
 }
 
-const DELTA_CITIES = ['Asaba', 'Warri', 'Effurun', 'Sapele', 'Ughelli', 'Agbor', 'Abraka', 'Kwale', 'Oghara'];
+const STATE_OPTIONS: AdminSelectOption[] = ACTIVE_NIGERIAN_STATES.map((s) => ({
+  value: s,
+  label: s,
+}));
 
 const CATEGORY_OPTIONS: AdminSelectOption[] = [
   { value: 'Technology & Software', label: 'Technology & Software' },
@@ -74,11 +78,6 @@ const ROLE_TYPES: JobRoleType[] = [
   'Part-Time'
 ];
 
-const CITY_OPTIONS: AdminSelectOption[] = DELTA_CITIES.map((c) => ({
-  value: c,
-  label: `${c}, Delta State`,
-}));
-
 const WORKPLACE_TYPES: JobWorkplaceType[] = ['On-Site', 'Hybrid', 'Remote'];
 
 export const PostJobModal: React.FC<PostJobModalProps> = ({
@@ -106,7 +105,8 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [roleType, setRoleType] = useState<JobRoleType>('Full-Time');
   const [workplaceType, setWorkplaceType] = useState<JobWorkplaceType>('On-Site');
-  const [city, setCity] = useState(currentUser.operatingCity || 'Asaba');
+  const [state, setState] = useState(currentUser.operatingState || currentUser.state || 'Delta State');
+  const [city, setCity] = useState(currentUser.operatingCity || currentUser.city || 'Asaba');
   const [address, setAddress] = useState('');
   const [salaryRange, setSalaryRange] = useState('₦180,000 – ₦250,000 / month');
   const [summary, setSummary] = useState('');
@@ -131,7 +131,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
       if (!title.trim()) errs.title = 'Job title is required';
       if (!companyName.trim()) errs.companyName = 'Company / Agency name is required';
     } else if (step === 2) {
-      if (!city) errs.city = 'Please select a Delta State city';
+      if (!city) errs.city = 'Please select a city';
       if (!address.trim()) errs.address = 'Office address or landmark is required';
       if (!salaryRange.trim()) errs.salaryRange = 'Salary or compensation range is required';
     } else if (step === 3) {
@@ -165,7 +165,8 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
     setCategory(CATEGORIES[0]);
     setRoleType('Full-Time');
     setWorkplaceType('On-Site');
-    setCity(currentUser.operatingCity || 'Asaba');
+    setState(currentUser.operatingState || currentUser.state || 'Delta State');
+    setCity(currentUser.operatingCity || currentUser.city || 'Asaba');
     setAddress('');
     setSalaryRange('₦180,000 – ₦250,000 / month');
     setSummary('');
@@ -202,6 +203,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
       const created = await createJobListing({
         title,
         companyName,
+        state,
         city,
         address,
         workplaceType,
@@ -416,21 +418,44 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-bold text-[#000004] mb-1">
-                    Delta State City <span className="text-red-500">*</span>
+                    State <span className="text-red-500">*</span>
                   </label>
                   <AdminCustomSelect
-                    value={city}
-                    onChange={(val) => setCity(val)}
-                    options={CITY_OPTIONS}
+                    value={state}
+                    onChange={(val) => {
+                      setState(val);
+                      const stateCities = getCitiesForState(val);
+                      if (stateCities.length > 0 && !stateCities.includes(city)) {
+                        setCity(stateCities[0]);
+                      }
+                    }}
+                    options={STATE_OPTIONS}
                     variant="form"
-                    placeholder="Select Delta city..."
+                    placeholder="Select state..."
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-[#000004] mb-1">
-                    Salary / Compensation Range <span className="text-red-500">*</span>
+                    City / Town <span className="text-red-500">*</span>
                   </label>
+                  <AdminCustomSelect
+                    value={city}
+                    onChange={(val) => setCity(val)}
+                    options={getCitiesForState(state).map((c) => ({
+                      value: c,
+                      label: `${c}, ${state}`,
+                    }))}
+                    variant="form"
+                    placeholder="Select city..."
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#000004] mb-1">
+                  Salary / Compensation Range <span className="text-red-500">*</span>
+                </label>
                   <input
                     type="text"
                     value={salaryRange}
@@ -442,7 +467,6 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                   />
                   {errors.salaryRange && <p className="text-[11px] text-red-600 mt-1">{errors.salaryRange}</p>}
                 </div>
-              </div>
 
               <div>
                 <label className="block text-xs font-bold text-[#000004] mb-1">
@@ -780,7 +804,7 @@ export const PostJobModal: React.FC<PostJobModalProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h4 className="font-display font-bold text-sm text-[#000004]">{title}</h4>
-                    <p className="text-xs text-[#70798C]">{companyName} • {city}, Delta State ({workplaceType})</p>
+                    <p className="text-xs text-[#70798C]">{companyName} • {city}, {state} ({workplaceType})</p>
                   </div>
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[#000004] text-[11px] font-bold shrink-0">
                     {roleType}
