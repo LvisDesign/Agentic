@@ -879,6 +879,11 @@ export async function createJobListing(params: CreateJobListingParams): Promise<
       { action: 'open', title: 'View Job' },
       { action: 'dismiss', title: 'Close' },
     ],
+    listingMeta: {
+      city: newJob.city,
+      title: newJob.title,
+      category: newJob.category,
+    },
   }).catch(() => {});
 
   return newJob;

@@ -45,6 +45,7 @@ export default async function handler(req, res) {
       url = '/',
       tag = 'setlla-alert',
       actions,
+      listingMeta,
       supabaseUrl: reqSupabaseUrl,
       supabaseKey: reqSupabaseKey,
     } = req.body || {};
@@ -123,12 +124,54 @@ export default async function handler(req, res) {
       badge: '/icons/notification-badge.png',
     });
 
+    const matchesSubscriberInterests = (interests) => {
+      if (!interests || !listingMeta) return null;
+      const cities = Array.isArray(interests.cities) ? interests.cities : [];
+      const types = Array.isArray(interests.propertyTypes) ? interests.propertyTypes : [];
+      const keywords = Array.isArray(interests.keywords) ? interests.keywords : [];
+      const jobCats = Array.isArray(interests.jobCategories) ? interests.jobCategories : [];
+
+      if (interests.maxRent && listingMeta.baseRent && listingMeta.baseRent > interests.maxRent) {
+        return null;
+      }
+
+      const lCity = String(listingMeta.city || '').toLowerCase();
+      const lNeighborhood = String(listingMeta.neighborhood || '').toLowerCase();
+      const lType = String(listingMeta.propertyType || '').toLowerCase();
+      const lCat = String(listingMeta.category || '').toLowerCase();
+      const lSearchable = `${listingMeta.title || ''} ${lNeighborhood} ${lCity}`.toLowerCase();
+
+      const matchedCity = cities.find((c) => lCity.includes(String(c).toLowerCase()) || lNeighborhood.includes(String(c).toLowerCase()));
+      const matchedType = types.find((t) => lType === String(t).toLowerCase());
+      const matchedCat = jobCats.find((c) => lCat === String(c).toLowerCase());
+      const matchedKw = keywords.find((k) => lSearchable.includes(String(k).toLowerCase()));
+
+      if (matchedCity || matchedType || matchedCat || matchedKw) {
+        const hint = matchedCity || matchedType || matchedCat || matchedKw;
+        return `Matches your interest in ${hint}`;
+      }
+      return null;
+    };
+
     const expiredEndpoints = [];
     const failedReasons = [];
     const results = await Promise.allSettled(
       targets.map(async (row) => {
         try {
-          await webpush.sendNotification(row.subscription, payload, {
+          const matchReason = matchesSubscriberInterests(row.subscription?._interests);
+          const customPayload = matchReason
+            ? JSON.stringify({
+                title: `🎯 ${title.replace(/^[^\w]+/, '').trim()}`,
+                body: `${body} (${matchReason})`,
+                url,
+                tag,
+                actions,
+                icon: '/icons/icon-192x192.png',
+                badge: '/icons/notification-badge.png',
+              })
+            : payload;
+
+          await webpush.sendNotification(row.subscription, customPayload, {
             urgency: 'high',
             TTL: 86400,
           });

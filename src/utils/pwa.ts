@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { getSupabaseClient, getSupabaseConfig, isSupabaseConfigured } from './supabaseClient';
+import { getCompactPushInterests } from './userInterests';
 
 const DEFAULT_VAPID_PUBLIC_KEY =
   'BPsJdexvKNuzfFW_kBqOT0gGgtsAS-32LpsHblWuP1ssKUWAQqGis8TqpOeqTx80-3a-JfoxmQ6q1T8r5Tu6Y-U';
@@ -505,6 +506,7 @@ export async function syncUserPushSubscription(
     if (!client || !subJson?.endpoint) return false;
 
     const userState = user.operatingState || user.state || 'Delta State';
+    const userInterests = getCompactPushInterests();
     const { error } = await client.from('push_subscriptions').upsert(
       [
         {
@@ -512,7 +514,7 @@ export async function syncUserPushSubscription(
           user_id: user.id,
           persona: resolvedPersona || 'tenant',
           city: user.city || 'Asaba',
-          subscription: { ...subJson, _state: userState },
+          subscription: { ...subJson, _state: userState, _interests: userInterests },
           updated_at: new Date().toISOString(),
         },
       ],
@@ -538,6 +540,14 @@ export async function sendBackgroundWebPush(params: {
   url?: string;
   tag?: string;
   actions?: Array<{ action: string; title: string }>;
+  listingMeta?: {
+    city?: string;
+    neighborhood?: string;
+    propertyType?: string;
+    title?: string;
+    baseRent?: number;
+    category?: string;
+  };
 }): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   try {

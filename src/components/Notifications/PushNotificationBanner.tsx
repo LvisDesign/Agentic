@@ -193,9 +193,8 @@ export const PushNotificationBanner: React.FC<PushNotificationBannerProps> = ({
         <div className="flex-1 min-w-0 pr-1">
           <div className="flex items-center gap-1.5 mb-1 flex-wrap">
             <span
-              className={`text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full border inline-flex items-center gap-1.5 ${badgeColor}`}
+              className={`text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full border inline-flex items-center ${badgeColor}`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
               <span>{badgeLabel}</span>
             </span>
             <span className="text-[10px] font-medium text-[#70798C]">• Just now</span>
