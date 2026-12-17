@@ -866,9 +866,10 @@ export async function createJobListing(params: CreateJobListingParams): Promise<
     console.warn('[JobService] Job seeker email broadcast notice:', err);
   });
 
-  // 5. Send background Web Push (VAPID) to subscribed Job Seekers (wakes lock screen even when app is closed)
+  // 5. Send background Web Push (VAPID) to subscribed Job Seekers in the same state (wakes lock screen even when app is closed)
   sendBackgroundWebPush({
     targetPersonas: ['job_seeker'],
+    targetState: newJob.state,
     excludeUserId: newJob.posterId,
     title: `💼 New Job in ${newJob.city}!`,
     body: `"${newJob.title}" at ${newJob.companyName} — tap to apply on Setlla Jobs.`,

@@ -2,6 +2,7 @@ import { BookingRecord, PropertyListing, UserProfile } from '../types/marketplac
 import { JobApplication, JobListing } from '../types/jobs';
 import { getSupabaseClient, isSupabaseConfigured } from '../utils/supabaseClient';
 import { mapDbToUserProfile, resolveUserPersona, PlatformUserPersona } from '../utils/userRegistry';
+import { statesMatch } from '../data/nigeriaLocations';
 
 const APP_PORTAL_URL = 'https://setlla.com';
 const dispatchedEmailKeys = new Set<string>();
@@ -552,7 +553,8 @@ function normalizePhone(phone?: string): string {
  */
 async function fetchUsersByPersonas(
   targetPersonas: PlatformUserPersona[],
-  exclude: { id?: string; email?: string; phone?: string }
+  exclude: { id?: string; email?: string; phone?: string },
+  targetState?: string
 ): Promise<UserProfile[]> {
   const byEmail = new Map<string, UserProfile>();
   const excludeEmail = exclude.email?.trim().toLowerCase();
@@ -565,6 +567,7 @@ async function fetchUsersByPersonas(
     if (exclude.id && user.id === exclude.id) return;
     if (excludeEmail && email === excludeEmail) return;
     if (excludePhone && normalizePhone(user.phone) === excludePhone) return;
+    if (targetState && !statesMatch(user.operatingState || user.state, targetState)) return;
 
     const persona = resolveUserPersona(user);
     if (!targetPersonas.includes(persona)) return;
@@ -614,11 +617,15 @@ async function fetchUsersByPersonas(
 export async function notifyRegisteredUsersOfNewPropertyListing(
   listing: PropertyListing
 ): Promise<number> {
-  const recipients = await fetchUsersByPersonas(['tenant', 'agent'], {
-    id: listing.agent?.id,
-    email: listing.agent?.email,
-    phone: listing.agent?.phone,
-  });
+  const recipients = await fetchUsersByPersonas(
+    ['tenant', 'agent'],
+    {
+      id: listing.agent?.id,
+      email: listing.agent?.email,
+      phone: listing.agent?.phone,
+    },
+    listing.state
+  );
 
   if (recipients.length === 0) return 0;
 
@@ -706,11 +713,15 @@ export async function notifyRegisteredUsersOfNewPropertyListing(
  * Excludes the job poster themselves.
  */
 export async function notifyJobSeekersOfNewJobListing(job: JobListing): Promise<number> {
-  const recipients = await fetchUsersByPersonas(['job_seeker'], {
-    id: job.posterId,
-    email: job.posterEmail,
-    phone: job.contactPhone,
-  });
+  const recipients = await fetchUsersByPersonas(
+    ['job_seeker'],
+    {
+      id: job.posterId,
+      email: job.posterEmail,
+      phone: job.contactPhone,
+    },
+    job.state
+  );
 
   if (recipients.length === 0) return 0;
 

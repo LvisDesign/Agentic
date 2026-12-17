@@ -32,6 +32,7 @@ import { isLocalUrl } from './utils/environment';
 import { PropertyFeed } from './components/Feed/PropertyFeed';
 import { FilterBar } from './components/Feed/FilterBar';
 import { matchesLocation } from './utils/locationMatcher';
+import { statesMatch } from './data/nigeriaLocations';
 import { isListingVisibleInPublicFeed, getListingLifecycleInfo } from './utils/listingLifecycle';
 import { AgentDashboard } from './components/Agent/AgentDashboard';
 import { FALLBACK_PROPERTY_IMAGES } from './utils/mediaStorage';
@@ -763,9 +764,22 @@ export function App() {
   // Filter state
   const [selectedCity, setSelectedCity] = useState('All Delta Cities');
   const [selectedType, setSelectedType] = useState('All Property Types');
-  const [selectedState, setSelectedState] = useState('All States');
+  const [selectedState, setSelectedState] = useState(
+    () => currentUser?.operatingState || currentUser?.state || 'Delta State'
+  );
   const [maxRent, setMaxRent] = useState(5000000);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Keep feed state filter synced with the signed-in user's registered state
+  useEffect(() => {
+    if (currentUser?.id && currentUser.id !== 'GUEST_USER' && currentUser.id !== 'DT-USR-GUEST') {
+      const userState = currentUser.operatingState || currentUser.state;
+      if (userState) {
+        setSelectedState(userState);
+        setSelectedCity('All Delta Cities');
+      }
+    }
+  }, [currentUser?.id, currentUser?.operatingState, currentUser?.state]);
 
   // Modals & Navigation state
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -1002,7 +1016,16 @@ export function App() {
                 event.listing.agent?.email &&
                 currentUser.email.toLowerCase() === event.listing.agent.email.toLowerCase()))
         );
-        if (!isMine && isPropertyAudience && !hasNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, event.listing.id)) {
+        const userTargetState =
+          selectedState !== 'All States'
+            ? selectedState
+            : currentUser?.operatingState || currentUser?.state || 'Delta State';
+        if (
+          !isMine &&
+          isPropertyAudience &&
+          statesMatch(event.listing.state, userTargetState) &&
+          !hasNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, event.listing.id)
+        ) {
           recordNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, event.listing.id);
           const title = `🏡 New Property in ${event.listing.city}!`;
           const body = `"${event.listing.title}" was just listed. Tap to view.`;
@@ -1124,11 +1147,17 @@ export function App() {
                   currentUser?.id &&
                     (changedRow.agent_id === currentUser.id || jobData.posterId === currentUser.id)
                 );
+                const userTargetState =
+                  selectedState !== 'All States'
+                    ? selectedState
+                    : currentUser?.operatingState || currentUser?.state || 'Delta State';
+                const jobState = changedRow.state || jobData.state || 'Delta State';
                 if (
                   Boolean(currentUser?.id) &&
                   persona === 'job_seeker' &&
                   !isMine &&
                   jobId &&
+                  statesMatch(jobState, userTargetState) &&
                   !hasNotifiedItem(NOTIFIED_NEW_JOBS_KEY, jobId)
                 ) {
                   recordNotifiedItem(NOTIFIED_NEW_JOBS_KEY, jobId);
@@ -1413,7 +1442,17 @@ export function App() {
                   currentUser?.id && (newRow.agent_id === currentUser.id || newRow.agentId === currentUser.id)
                 );
                 const rowId = String(newRow.id || '');
-                if (!isMine && isPropertyAudience && rowId && !hasNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, rowId)) {
+                const userTargetState =
+                  selectedState !== 'All States'
+                    ? selectedState
+                    : currentUser?.operatingState || currentUser?.state || 'Delta State';
+                if (
+                  !isMine &&
+                  isPropertyAudience &&
+                  rowId &&
+                  statesMatch(newRow.state, userTargetState) &&
+                  !hasNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, rowId)
+                ) {
                   recordNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, rowId);
                   const city = newRow.city || 'Delta State';
                   const title = newRow.title || 'Verified Property';
@@ -1660,6 +1699,10 @@ export function App() {
     }
 
     const persona = resolveUserPersona(currentUser);
+    const userTargetState =
+      selectedState !== 'All States'
+        ? selectedState
+        : currentUser?.operatingState || currentUser?.state || 'Delta State';
     const now = Date.now();
     const maxAgeMs = 24 * 60 * 60 * 1000;
 
@@ -1667,6 +1710,7 @@ export function App() {
       const unseenRecent = listings
         .filter((l) => {
           if (!l?.id) return false;
+          if (!statesMatch(l.state, userTargetState)) return false;
           const isMine =
             l.agent?.id === currentUser.id ||
             (currentUser.email && l.agent?.email && currentUser.email.toLowerCase() === l.agent.email.toLowerCase());
@@ -1710,6 +1754,7 @@ export function App() {
           const unseenRecent = jobs
             .filter((j) => {
               if (!j?.id || j.status !== 'active') return false;
+              if (!statesMatch(j.state || 'Delta State', userTargetState)) return false;
               const isMine =
                 j.posterId === currentUser.id ||
                 (currentUser.email && j.posterEmail && currentUser.email.toLowerCase() === j.posterEmail.toLowerCase());
@@ -2632,9 +2677,10 @@ export function App() {
       console.warn('[App] Property listing email broadcast notice:', err);
     });
 
-    // Send background Web Push (VAPID) to subscribed Tenants and other Agents (wakes lock screen even when app is closed)
+    // Send background Web Push (VAPID) to subscribed Tenants and other Agents in the same state
     sendBackgroundWebPush({
       targetPersonas: ['tenant', 'agent'],
+      targetState: newListing.state,
       excludeUserId: currentUser.id,
       title: `🏡 New Property in ${newListing.city}!`,
       body: `"${newListing.title}" — tap to view on Setlla.`,

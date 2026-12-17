@@ -183,7 +183,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       {
         value: 'All Delta Cities',
         label: 'All Cities',
-        subtitle: 'Show all properties across all locations',
+        subtitle:
+          selectedState === 'All States'
+            ? 'Show all properties across all active states'
+            : `All ${selectedState} cities & areas`,
       },
     ];
 
@@ -306,15 +309,36 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               </button>
             </div>
           ) : (
-            /* Default Filter Pill with Search Icon */
-            <div className="flex items-center gap-1.5 p-1 rounded-full bg-gradient-to-r from-white via-[#FFFDF8] to-[#FFF6DF] border border-[#EDDAA6] shadow-xs max-w-full">
-              {/* City & Area Quick Selector (Dynamic with agent-posted locations & custom entry) */}
+            /* Default Filter Pill with State + City + Filter + Search */
+            <div className="flex items-center gap-1 p-1 rounded-full bg-gradient-to-r from-white via-[#FFFDF8] to-[#FFF6DF] border border-[#EDDAA6] shadow-xs max-w-full">
+              {/* State Selector */}
+              <CustomDropdown
+                options={ALL_NIGERIAN_STATES}
+                value={selectedState}
+                onChange={(val) => {
+                  onSelectState(val);
+                  onSelectCity('All Delta Cities');
+                }}
+                onClear={() => {
+                  onSelectState('All States');
+                  onSelectCity('All Delta Cities');
+                }}
+                headerTitle="Select State"
+                icon={<Building className="w-3.5 h-3.5 text-[#C68400]" />}
+                align="left"
+                variant="pill"
+                allowCustomInput={false}
+              />
+
+              <div className="h-4 w-px bg-[#EFE3C6] shrink-0" />
+
+              {/* City & Area Quick Selector (Scoped strictly to selectedState) */}
               <CustomDropdown
                 options={locationDropdownOptions}
                 value={selectedCity}
                 onChange={onSelectCity}
                 onClear={() => onSelectCity('All Delta Cities')}
-                headerTitle="Cities & Areas"
+                headerTitle={selectedState === 'All States' ? 'Cities & Areas' : `${selectedState} Cities`}
                 icon={<MapPin className="w-3.5 h-3.5 text-[#C68400]" />}
                 align="left"
                 variant="pill"

@@ -306,3 +306,21 @@ export function getCityOptionsForState(state: string) {
     subtitle: `${stateLabel} residential hub`,
   }));
 }
+
+/**
+ * Compares two Nigerian state names (e.g. "Delta State" vs "Delta", "Abuja (FCT)" vs "Abuja").
+ * Returns true if either side is empty or "All States".
+ */
+export function statesMatch(stateA?: string, stateB?: string): boolean {
+  const norm = (s?: string) =>
+    String(s || '')
+      .toLowerCase()
+      .replace(/state|\(.*?\)/gi, '')
+      .trim();
+  const a = norm(stateA);
+  const b = norm(stateB);
+  if (!a || !b || a === 'all' || b === 'all' || a === 'all active' || b === 'all active') {
+    return true;
+  }
+  return a === b || a.includes(b) || b.includes(a);
+}
