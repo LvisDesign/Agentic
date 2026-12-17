@@ -38,6 +38,7 @@ export default async function handler(req, res) {
   try {
     const {
       targetPersonas = ['tenant', 'agent'],
+      targetState,
       excludeUserId,
       title,
       body,
@@ -86,10 +87,25 @@ export default async function handler(req, res) {
       });
     }
 
+    const normState = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/state|\(.*?\)/gi, '')
+        .trim();
+    const desiredState = normState(targetState);
+
     const rows = await dbRes.json();
-    const targets = (Array.isArray(rows) ? rows : []).filter(
-      (r) => r && r.subscription && (!excludeUserId || r.user_id !== excludeUserId)
-    );
+    const targets = (Array.isArray(rows) ? rows : []).filter((r) => {
+      if (!r || !r.subscription) return false;
+      if (excludeUserId && r.user_id === excludeUserId) return false;
+      if (desiredState && desiredState !== 'all' && r.subscription._state) {
+        const subState = normState(r.subscription._state);
+        if (subState && subState !== desiredState && !subState.includes(desiredState) && !desiredState.includes(subState)) {
+          return false;
+        }
+      }
+      return true;
+    });
 
     if (targets.length === 0) {
       return res.status(200).json({ success: true, sent: 0, totalTargets: 0 });

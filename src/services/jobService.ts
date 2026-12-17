@@ -742,6 +742,7 @@ export interface CreateJobListingParams {
   title: string;
   companyName: string;
   companyLogo?: string;
+  state?: string;
   city: string;
   address: string;
   workplaceType: JobListing['workplaceType'];
@@ -782,7 +783,7 @@ export async function createJobListing(params: CreateJobListingParams): Promise<
     companyName: params.companyName.trim(),
     companyLogo: params.companyLogo,
     companyInitial: params.companyName.trim().slice(0, 2).toUpperCase() || 'SJ',
-    state: 'Delta State',
+    state: params.state?.trim() || 'Delta State',
     city: params.city,
     address: params.address.trim(),
     workplaceType: params.workplaceType,
@@ -865,9 +866,10 @@ export async function createJobListing(params: CreateJobListingParams): Promise<
     console.warn('[JobService] Job seeker email broadcast notice:', err);
   });
 
-  // 5. Send background Web Push (VAPID) to subscribed Job Seekers (wakes lock screen even when app is closed)
+  // 5. Send background Web Push (VAPID) to subscribed Job Seekers in the same state (wakes lock screen even when app is closed)
   sendBackgroundWebPush({
     targetPersonas: ['job_seeker'],
+    targetState: newJob.state,
     excludeUserId: newJob.posterId,
     title: `💼 New Job in ${newJob.city}!`,
     body: `"${newJob.title}" at ${newJob.companyName} — tap to apply on Setlla Jobs.`,

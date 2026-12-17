@@ -15,9 +15,10 @@ export interface PostedLocationOption {
  */
 export function extractPostedLocations(
   listings: PropertyListing[],
-  targetState: string = 'Delta State'
+  targetState: string = 'All States'
 ): PostedLocationOption[] {
-  const normalizedState = targetState.toLowerCase().replace(/state|\(.*?\)/gi, '').trim();
+  const isAllStates = !targetState || targetState === 'All States';
+  const normalizedState = isAllStates ? '' : targetState.toLowerCase().replace(/state|\(.*?\)/gi, '').trim();
   const locationMap = new Map<string, { city: string; count: number; tags: Set<string> }>();
 
   listings.forEach((item) => {
@@ -86,13 +87,16 @@ function tokenize(text: string): string[] {
 export function matchesLocation(
   listing: PropertyListing,
   selectedLocation: string,
-  targetState: string = 'Delta State'
+  targetState: string = 'All States'
 ): boolean {
-  // 1. Verify State
-  const cleanTargetState = targetState.toLowerCase().replace(/state|\(.*?\)/gi, '').trim();
-  const listingState = (listing.state || '').toLowerCase();
-  if (cleanTargetState && !listingState.includes(cleanTargetState)) {
-    return false;
+  // 1. Verify State (skip when All States is selected)
+  const isAllStates = !targetState || targetState === 'All States';
+  if (!isAllStates) {
+    const cleanTargetState = targetState.toLowerCase().replace(/state|\(.*?\)/gi, '').trim();
+    const listingState = (listing.state || '').toLowerCase();
+    if (cleanTargetState && !listingState.includes(cleanTargetState)) {
+      return false;
+    }
   }
 
   // 2. All Cities selection

@@ -486,7 +486,7 @@ export async function subscribeToPushNotifications(): Promise<PushSubscription |
  * tagged with their resolved persona (`tenant`, `agent`, `job_seeker`, `employer`, etc.).
  */
 export async function syncUserPushSubscription(
-  user: { id?: string; city?: string } | null | undefined,
+  user: { id?: string; city?: string; state?: string; operatingState?: string } | null | undefined,
   resolvedPersona: string
 ): Promise<boolean> {
   if (typeof window === 'undefined' || !user?.id || user.id === 'GUEST_USER' || user.id === 'DT-USR-GUEST') {
@@ -504,6 +504,7 @@ export async function syncUserPushSubscription(
     const subJson = subscription.toJSON();
     if (!client || !subJson?.endpoint) return false;
 
+    const userState = user.operatingState || user.state || 'Delta State';
     const { error } = await client.from('push_subscriptions').upsert(
       [
         {
@@ -511,7 +512,7 @@ export async function syncUserPushSubscription(
           user_id: user.id,
           persona: resolvedPersona || 'tenant',
           city: user.city || 'Asaba',
-          subscription: subJson,
+          subscription: { ...subJson, _state: userState },
           updated_at: new Date().toISOString(),
         },
       ],
@@ -530,6 +531,7 @@ export async function syncUserPushSubscription(
  */
 export async function sendBackgroundWebPush(params: {
   targetPersonas: string[];
+  targetState?: string;
   excludeUserId?: string;
   title: string;
   body: string;

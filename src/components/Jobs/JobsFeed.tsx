@@ -38,6 +38,7 @@ import {
   isDemoOrTestJob 
 } from '../../services/jobService';
 import { isListingVisibleInPublicFeed } from '../../utils/listingLifecycle';
+import { ACTIVE_NIGERIAN_STATES, getCityOptionsForState, statesMatch } from '../../data/nigeriaLocations';
 import { CustomDropdown } from '../UI/CustomDropdown';
 import { ShareSheetModal, SharePayload } from '../UI/ShareSheetModal';
 
@@ -68,8 +69,19 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
 
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedState, setSelectedState] = useState<string>(
+    currentUser?.operatingState || currentUser?.state || 'Delta State'
+  );
   const [selectedCity, setSelectedCity] = useState('All Delta Cities');
   const [selectedRoleType, setSelectedRoleType] = useState('All Types');
+
+  useEffect(() => {
+    const userState = currentUser?.operatingState || currentUser?.state;
+    if (currentUser?.id && userState) {
+      setSelectedState(userState);
+      setSelectedCity('All Delta Cities');
+    }
+  }, [currentUser?.id, currentUser?.operatingState, currentUser?.state]);
 
   // Modals & Drawers
   const [activeJobDetails, setActiveJobDetails] = useState<JobListing | null>(null);
@@ -146,6 +158,13 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
         if (!matchesQuery) return false;
       }
 
+      // State filter
+      if (selectedState !== 'All States') {
+        if (!statesMatch(job.state || 'Delta State', selectedState)) {
+          return false;
+        }
+      }
+
       // City filter
       if (selectedCity !== 'All Delta Cities') {
         if (!job.city.toLowerCase().includes(selectedCity.toLowerCase())) {
@@ -171,7 +190,7 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
 
       return true;
     });
-  }, [jobs, searchQuery, selectedCity, selectedRoleType]);
+  }, [jobs, searchQuery, selectedState, selectedCity, selectedRoleType]);
 
   // Indeed-style ranking: Sponsored Spotlight listings pinned to top, followed by recent organic listings
   const sortedAndRankedJobs = useMemo(() => {
@@ -226,7 +245,7 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search job titles, skills, or companies in Delta State..."
+              placeholder="Search job titles, skills, or companies across Nigeria..."
               className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl sm:rounded-2xl border border-[#EDDAA6] focus:outline-none focus:border-[#FFAD05] focus:ring-2 focus:ring-[#FFAD05]/15 bg-gradient-to-r from-white via-[#FFFDF8] to-[#FFF7E2] placeholder:text-[#70798C]"
             />
             {searchQuery && (
@@ -241,23 +260,47 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
             )}
           </div>
 
-          {/* Simplified Filter Controls: 2 Dropdown Pills + Clear + Live Count + Quick Post Ad */}
+          {/* Simplified Filter Controls: State + City + Role Type + Clear */}
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Location Dropdown */}
+              {/* State Dropdown */}
               <CustomDropdown
                 options={[
-                  { value: 'All Delta Cities', label: 'All Cities', subtitle: 'All Delta State locations' },
-                  { value: 'Asaba', label: 'Asaba', subtitle: 'Capital City & Tech Hub' },
-                  { value: 'Warri', label: 'Warri', subtitle: 'Commercial & Oil Center' },
-                  { value: 'Effurun', label: 'Effurun', subtitle: 'Commercial District' },
-                  { value: 'Sapele', label: 'Sapele', subtitle: 'Industrial Corridor' },
-                  { value: 'Ughelli', label: 'Ughelli', subtitle: 'Delta Central' },
+                  { value: 'All States', label: 'All States', subtitle: 'All 22 active Nigerian states' },
+                  ...ACTIVE_NIGERIAN_STATES.map((s) => ({ value: s, label: s })),
+                ]}
+                value={selectedState}
+                onChange={(val) => {
+                  setSelectedState(val);
+                  setSelectedCity('All Delta Cities');
+                }}
+                onClear={() => {
+                  setSelectedState('All States');
+                  setSelectedCity('All Delta Cities');
+                }}
+                headerTitle="Filter by State"
+                icon={<Building2 className="w-3.5 h-3.5 text-[#342A21]" />}
+                variant="pill"
+                allowCustomInput={false}
+              />
+
+              {/* City Dropdown (Scoped to selectedState) */}
+              <CustomDropdown
+                options={[
+                  {
+                    value: 'All Delta Cities',
+                    label: 'All Cities',
+                    subtitle:
+                      selectedState === 'All States'
+                        ? 'All active Nigerian cities'
+                        : `All ${selectedState} cities`,
+                  },
+                  ...getCityOptionsForState(selectedState),
                 ]}
                 value={selectedCity}
                 onChange={setSelectedCity}
                 onClear={() => setSelectedCity('All Delta Cities')}
-                headerTitle="Filter by Location"
+                headerTitle={selectedState === 'All States' ? 'Filter by City' : `${selectedState} Cities`}
                 icon={<MapPin className="w-3.5 h-3.5 text-[#342A21]" />}
                 variant="pill"
                 allowCustomInput={false}
@@ -282,10 +325,11 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
               />
 
               {/* Clear active filters button */}
-              {(selectedCity !== 'All Delta Cities' || selectedRoleType !== 'All Types' || searchQuery) && (
+              {(selectedState !== 'All States' || selectedCity !== 'All Delta Cities' || selectedRoleType !== 'All Types' || searchQuery) && (
                 <button
                   type="button"
                   onClick={() => {
+                    setSelectedState('All States');
                     setSelectedCity('All Delta Cities');
                     setSelectedRoleType('All Types');
                     setSearchQuery('');

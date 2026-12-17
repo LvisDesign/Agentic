@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { 
-  Filter, 
-  MapPin, 
-  Home, 
-  ChevronDown, 
-  X, 
+import {
+  Filter,
+  MapPin,
+  Home,
+  ChevronDown,
+  X,
   SlidersHorizontal,
   Check,
   Building,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { DELTA_CITIES, ALL_NIGERIAN_STATES, PROPERTY_TYPES } from '../../data/mockListings';
 import { DELTA_ALL_TOWNS } from '../../data/deltaCities';
+import { getCityOptionsForState } from '../../data/nigeriaLocations';
 import { formatNaira } from '../../utils/formatters';
 import { AdvertStory } from '../../data/mockAdverts';
 import { CustomDropdown, DropdownOption } from '../UI/CustomDropdown';
@@ -132,7 +133,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           });
         }
       });
-    } catch (_) {}
+    } catch (_) { }
 
     return Array.from(map.values());
   }, [listings]);
@@ -182,7 +183,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       {
         value: 'All Delta Cities',
         label: 'All Cities',
-        subtitle: 'Show all properties across all locations',
+        subtitle:
+          selectedState === 'All States'
+            ? 'Show all properties across all active states'
+            : `All ${selectedState} cities & areas`,
       },
     ];
 
@@ -212,27 +216,39 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       });
     });
 
-    // Predefined Standard Cities & Towns
-    DELTA_ALL_TOWNS.forEach((town) => {
-      opts.push({
-        value: town.value,
-        label: town.label,
-        subtitle: town.subtitle,
+    // Predefined Standard Cities & Towns for the selected state (or all active states)
+    if (selectedState === 'Delta State') {
+      DELTA_ALL_TOWNS.forEach((town) => {
+        opts.push({
+          value: town.value,
+          label: town.label,
+          subtitle: town.subtitle,
+        });
       });
-    });
+    } else {
+      getCityOptionsForState(selectedState).forEach((town) => {
+        opts.push({
+          value: town.value,
+          label: town.label,
+          subtitle: town.subtitle,
+        });
+      });
+    }
 
     return opts;
-  }, [postedAreas, selectedCity]);
+  }, [postedAreas, selectedCity, selectedState]);
 
-  const activeFiltersCount = 
+  const activeFiltersCount =
+    (selectedState !== 'All States' ? 1 : 0) +
     (selectedCity !== 'All Delta Cities' ? 1 : 0) +
     (selectedType !== 'All Property Types' ? 1 : 0) +
-    (maxRent < 5000000 ? 1 : 0);
+    (maxRent > 0 ? 1 : 0);
 
   const resetFilters = () => {
+    onSelectState('All States');
     onSelectCity('All Delta Cities');
     onSelectType('All Property Types');
-    onSelectMaxRent(5000000);
+    onSelectMaxRent(0);
     onSearchChange?.('');
     setModalCustomLocation('');
   };
@@ -293,15 +309,36 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               </button>
             </div>
           ) : (
-            /* Default Filter Pill with Search Icon */
-            <div className="flex items-center gap-1.5 p-1 rounded-full bg-gradient-to-r from-white via-[#FFFDF8] to-[#FFF6DF] border border-[#EDDAA6] shadow-xs max-w-full">
-              {/* City & Area Quick Selector (Dynamic with agent-posted locations & custom entry) */}
+            /* Default Filter Pill with State + City + Filter + Search */
+            <div className="flex items-center gap-1 p-1 rounded-full bg-gradient-to-r from-white via-[#FFFDF8] to-[#FFF6DF] border border-[#EDDAA6] shadow-xs max-w-full">
+              {/* State Selector */}
+              <CustomDropdown
+                options={ALL_NIGERIAN_STATES}
+                value={selectedState}
+                onChange={(val) => {
+                  onSelectState(val);
+                  onSelectCity('All Delta Cities');
+                }}
+                onClear={() => {
+                  onSelectState('All States');
+                  onSelectCity('All Delta Cities');
+                }}
+                headerTitle="Select State"
+                icon={<Building className="w-3.5 h-3.5 text-[#C68400]" />}
+                align="left"
+                variant="pill"
+                allowCustomInput={false}
+              />
+
+              <div className="h-4 w-px bg-[#EFE3C6] shrink-0" />
+
+              {/* City & Area Quick Selector (Scoped strictly to selectedState) */}
               <CustomDropdown
                 options={locationDropdownOptions}
                 value={selectedCity}
                 onChange={onSelectCity}
                 onClear={() => onSelectCity('All Delta Cities')}
-                headerTitle="Cities & Areas"
+                headerTitle={selectedState === 'All States' ? 'Cities & Areas' : `${selectedState} Cities`}
                 icon={<MapPin className="w-3.5 h-3.5 text-[#C68400]" />}
                 align="left"
                 variant="pill"
@@ -504,221 +541,158 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       {isOpenModal && (
         <ModalPortal>
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#E5E7EB] overflow-hidden animate-slide-up flex flex-col max-h-[90vh]">
-            <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FCF9F5]">
-              <div>
-                <h3 className="font-display text-lg font-bold text-[#000004]">
-                  Refine Rental Search
-                </h3>
-                <p className="text-xs text-[#70798C]">
-                  {totalFiltered} listings match current parameters
-                </p>
-              </div>
-              <button
-                onClick={() => setIsOpenModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-[#70798C] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto space-y-5 text-xs">
-              {/* Nigerian State Selector (Expansion Pattern) */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-[#70798C] block mb-1.5">
-                  Target Nigerian State
-                </label>
-                <CustomDropdown
-                  options={ALL_NIGERIAN_STATES}
-                  value={selectedState}
-                  onChange={onSelectState}
-                  headerTitle="Select Nigerian State"
-                  icon={<Building className="w-3.5 h-3.5 text-[#342A21]" />}
-                  variant="form"
-                />
-                <p className="text-[11px] text-[#342A21] mt-1">
-                  Available with live inspection queues.
-                </p>
-              </div>
-
-              {/* Custom Location / Specific Neighborhood Search Box */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-[#70798C] block mb-1.5">
-                  Search Any Location / Landmark
-                </label>
-                <form onSubmit={handleApplyModalCustomLocation} className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-[#70798C] absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      placeholder="e.g. Airport Road, GRA Phase 2, DELSU, Amukpe..."
-                      value={modalCustomLocation}
-                      onChange={(e) => setModalCustomLocation(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#E5E7EB] bg-slate-50 text-xs text-[#000004] placeholder:text-[#70798C] outline-none focus:border-[#342A21] focus:bg-white"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={!modalCustomLocation.trim()}
-                    className="px-3 py-2 bg-[#342A21] disabled:opacity-40 text-white rounded-xl text-xs font-bold hover:bg-[#251E17] cursor-pointer"
-                  >
-                    Set Area
-                  </button>
-                </form>
-                {selectedCity !== 'All Delta Cities' && (
-                  <div className="mt-2 flex items-center justify-between bg-amber-50 border border-amber-200/80 px-2.5 py-1.5 rounded-xl">
-                    <div className="flex items-center gap-1.5 text-xs text-amber-900 font-medium truncate">
-                      <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                      <span className="truncate">Active Filter: <strong>{selectedCity}</strong></span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onSelectCity('All Delta Cities')}
-                      className="text-[10px] text-amber-800 hover:text-amber-950 font-bold underline cursor-pointer shrink-0 ml-2"
-                    >
-                      Clear
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Dynamic Agent-Posted Active Neighborhoods */}
-              {postedAreas.length > 0 && (
+            <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#E5E7EB] overflow-hidden animate-slide-up flex flex-col max-h-[90vh]">
+              <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between bg-[#FCF9F5]">
                 <div>
-                  <div className="flex items-center gap-1 mb-2">
-                    <MapPin className="w-3.5 h-3.5 text-amber-600" />
-                    <label className="text-xs font-bold uppercase tracking-wider text-[#70798C]">
-                      Agent-Posted Areas
-                    </label>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {postedAreas.map((area) => {
-                      const isSelected = selectedCity.toLowerCase() === area.name.toLowerCase();
+                  <h3 className="font-display text-lg font-bold text-[#000004]">
+                    Refine Rental Search
+                  </h3>
+                  <p className="text-xs text-[#70798C]">
+                    {totalFiltered} listings match current parameters
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsOpenModal(false)}
+                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-[#70798C] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto space-y-5 text-xs">
+                {/* Property Types */}
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#70798C] block mb-2">
+                    Property Configuration
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {PROPERTY_TYPES.map((t) => {
+                      const isSelected = selectedType === t;
                       return (
                         <button
-                          key={area.name}
+                          key={t}
                           type="button"
-                          onClick={() => onSelectCity(area.name)}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#342A21] text-white shadow-xs font-bold'
-                              : 'bg-amber-50/70 text-amber-900 border border-amber-200/60 hover:bg-amber-100 hover:border-amber-300'
-                          }`}
+                          onClick={() => onSelectType(t)}
+                          className={`p-2 rounded-lg text-xs text-left border transition-colors flex items-center justify-between cursor-pointer ${isSelected
+                              ? 'bg-[#342A21]/10 border-[#342A21] text-[#342A21] font-semibold'
+                              : 'bg-white border-[#E5E7EB] text-[#70798C] hover:border-slate-300'
+                            }`}
                         >
-                          <span className="truncate">{area.name}</span>
-                          <span className={`text-[9px] px-1 py-0.2 rounded font-semibold ${
-                            isSelected ? 'bg-white/20 text-white' : 'bg-amber-200/60 text-amber-800'
-                          }`}>
-                            {area.count}
-                          </span>
+                          <span className="truncate">{t}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-[#342A21]" />}
                         </button>
                       );
                     })}
                   </div>
                 </div>
-              )}
 
-              {/* Standard Cities Pills */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-[#70798C] block mb-2">
-                  Popular Cities & Areas
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {DELTA_CITIES.map((c) => {
-                    const isSelected = selectedCity === c;
-                    return (
+
+                {/* Max Rent Budget: Quick Presets + Slider + Manual Input */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider text-[#70798C]">
+                      Maximum Annual Rent
+                    </label>
+                    <span className="font-display text-sm font-bold text-[#000004]">
+                      {maxRent > 0 ? formatNaira(maxRent) : 'Any Budget'}
+                    </span>
+                  </div>
+
+                  {/* Quick Budget Presets */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'Any Budget', val: 0 },
+                      { label: '≤ ₦1M', val: 1000000 },
+                      { label: '≤ ₦3M', val: 3000000 },
+                      { label: '≤ ₦5M', val: 5000000 },
+                      { label: '≤ ₦15M', val: 15000000 },
+                      { label: '≤ ₦30M', val: 30000000 },
+                    ].map((preset) => {
+                      const active = maxRent === preset.val;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => onSelectMaxRent(preset.val)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#000004] text-white border-[#000004]'
+                              : 'bg-[#FCF9F5] text-[#342A21] border-[#E5E7EB] hover:border-[#342A21]/40'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <input
+                    type="range"
+                    min={0}
+                    max={50000000}
+                    step={250000}
+                    value={Math.min(maxRent, 50000000)}
+                    onChange={(e) => onSelectMaxRent(parseInt(e.target.value, 10) || 0)}
+                    className="w-full accent-[#342A21] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-[#70798C]">
+                    <span>Any Budget</span>
+                    <span>₦50,000,000+ (or type exact amount below)</span>
+                  </div>
+
+                  {/* Manual Budget Entry (Uncapped) */}
+                  <div className="flex items-center gap-2 pt-1">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#70798C]">
+                        ₦
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={50000}
+                        placeholder="Enter exact max budget (e.g. 12000000)"
+                        value={maxRent > 0 ? maxRent : ''}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          onSelectMaxRent(raw ? parseInt(raw, 10) : 0);
+                        }}
+                        className="w-full pl-7 pr-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#FCF9F5] text-xs text-[#000004] placeholder:text-[#70798C] outline-none focus:border-[#342A21] focus:bg-white font-semibold"
+                      />
+                    </div>
+                    {maxRent > 0 && (
                       <button
-                        key={c}
                         type="button"
-                        onClick={() => onSelectCity(c)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#000004] text-white shadow-xs font-semibold'
-                            : 'bg-[#FCF9F5] text-[#70798C] border border-[#E5E7EB] hover:text-[#000004]'
-                        }`}
+                        onClick={() => onSelectMaxRent(0)}
+                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#342A21] text-xs font-bold cursor-pointer shrink-0"
                       >
-                        {c}
+                        No Cap
                       </button>
-                    );
-                  })}
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {/* Property Types */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-[#70798C] block mb-2">
-                  Property Configuration
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {PROPERTY_TYPES.map((t) => {
-                    const isSelected = selectedType === t;
-                    return (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => onSelectType(t)}
-                        className={`p-2 rounded-lg text-xs text-left border transition-colors flex items-center justify-between cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#342A21]/10 border-[#342A21] text-[#342A21] font-semibold'
-                            : 'bg-white border-[#E5E7EB] text-[#70798C] hover:border-slate-300'
-                        }`}
-                      >
-                        <span className="truncate">{t}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-[#342A21]" />}
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* Modal Footer */}
+              <div className="p-4 border-t border-[#E5E7EB] bg-[#FCF9F5] flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-xs font-semibold text-[#70798C] hover:text-[#000004]"
+                >
+                  Reset All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsOpenModal(false)}
+                  className="py-2.5 px-5 rounded-lg bg-[#FFAD05] text-[#000004] text-xs font-extrabold hover:bg-[#e69c04] shadow-xs cursor-pointer"
+                >
+                  Apply Filters ({totalFiltered} Available)
+                </button>
               </div>
-
-
-              {/* Max Rent Price Slider */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#70798C]">
-                    Maximum Annual Rent
-                  </label>
-                  <span className="font-display text-sm font-bold text-[#000004]">
-                    {formatNaira(maxRent)}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={300000}
-                  max={5000000}
-                  step={100000}
-                  value={maxRent}
-                  onChange={(e) => onSelectMaxRent(parseInt(e.target.value, 10))}
-                  className="w-full accent-[#342A21] cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-[#70798C] mt-1">
-                  <span>₦300,000 (Student self-contain)</span>
-                  <span>₦5,000,000 (Executive Duplex)</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-[#E5E7EB] bg-[#FCF9F5] flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="text-xs font-semibold text-[#70798C] hover:text-[#000004]"
-              >
-                Reset All
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsOpenModal(false)}
-                className="py-2.5 px-5 rounded-lg bg-[#FFAD05] text-[#000004] text-xs font-extrabold hover:bg-[#e69c04] shadow-xs cursor-pointer"
-              >
-                Apply Filters ({totalFiltered} Available)
-              </button>
             </div>
           </div>
-        </div>
-      </ModalPortal>
-    )}
+        </ModalPortal>
+      )}
     </>
   );
 };
