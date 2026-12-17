@@ -242,13 +242,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     (selectedState !== 'All States' ? 1 : 0) +
     (selectedCity !== 'All Delta Cities' ? 1 : 0) +
     (selectedType !== 'All Property Types' ? 1 : 0) +
-    (maxRent < 5000000 ? 1 : 0);
+    (maxRent > 0 ? 1 : 0);
 
   const resetFilters = () => {
     onSelectState('All States');
     onSelectCity('All Delta Cities');
     onSelectType('All Property Types');
-    onSelectMaxRent(5000000);
+    onSelectMaxRent(0);
     onSearchChange?.('');
     setModalCustomLocation('');
   };
@@ -587,28 +587,87 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                 </div>
 
 
-                {/* Max Rent Price Slider */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
+                {/* Max Rent Budget: Quick Presets + Slider + Manual Input */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
                     <label className="text-xs font-bold uppercase tracking-wider text-[#70798C]">
                       Maximum Annual Rent
                     </label>
                     <span className="font-display text-sm font-bold text-[#000004]">
-                      {formatNaira(maxRent)}
+                      {maxRent > 0 ? formatNaira(maxRent) : 'Any Budget'}
                     </span>
                   </div>
+
+                  {/* Quick Budget Presets */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'Any Budget', val: 0 },
+                      { label: '≤ ₦1M', val: 1000000 },
+                      { label: '≤ ₦3M', val: 3000000 },
+                      { label: '≤ ₦5M', val: 5000000 },
+                      { label: '≤ ₦15M', val: 15000000 },
+                      { label: '≤ ₦30M', val: 30000000 },
+                    ].map((preset) => {
+                      const active = maxRent === preset.val;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => onSelectMaxRent(preset.val)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#000004] text-white border-[#000004]'
+                              : 'bg-[#FCF9F5] text-[#342A21] border-[#E5E7EB] hover:border-[#342A21]/40'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   <input
                     type="range"
-                    min={300000}
-                    max={5000000}
-                    step={100000}
-                    value={maxRent}
-                    onChange={(e) => onSelectMaxRent(parseInt(e.target.value, 10))}
+                    min={0}
+                    max={50000000}
+                    step={250000}
+                    value={Math.min(maxRent, 50000000)}
+                    onChange={(e) => onSelectMaxRent(parseInt(e.target.value, 10) || 0)}
                     className="w-full accent-[#342A21] cursor-pointer"
                   />
-                  <div className="flex justify-between text-[10px] text-[#70798C] mt-1">
-                    <span>₦300,000 (Student self-contain)</span>
-                    <span>₦5,000,000 (Executive Duplex)</span>
+                  <div className="flex justify-between text-[10px] text-[#70798C]">
+                    <span>Any Budget</span>
+                    <span>₦50,000,000+ (or type exact amount below)</span>
+                  </div>
+
+                  {/* Manual Budget Entry (Uncapped) */}
+                  <div className="flex items-center gap-2 pt-1">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#70798C]">
+                        ₦
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step={50000}
+                        placeholder="Enter exact max budget (e.g. 12000000)"
+                        value={maxRent > 0 ? maxRent : ''}
+                        onChange={(e) => {
+                          const raw = e.target.value.replace(/\D/g, '');
+                          onSelectMaxRent(raw ? parseInt(raw, 10) : 0);
+                        }}
+                        className="w-full pl-7 pr-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#FCF9F5] text-xs text-[#000004] placeholder:text-[#70798C] outline-none focus:border-[#342A21] focus:bg-white font-semibold"
+                      />
+                    </div>
+                    {maxRent > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectMaxRent(0)}
+                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#342A21] text-xs font-bold cursor-pointer shrink-0"
+                      >
+                        No Cap
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

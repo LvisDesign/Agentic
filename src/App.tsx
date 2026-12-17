@@ -767,7 +767,7 @@ export function App() {
   const [selectedState, setSelectedState] = useState(
     () => currentUser?.operatingState || currentUser?.state || 'Delta State'
   );
-  const [maxRent, setMaxRent] = useState(5000000);
+  const [maxRent, setMaxRent] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Keep feed state filter synced with the signed-in user's registered state
@@ -2268,7 +2268,7 @@ export function App() {
           return false;
         }
       }
-      if (item.fees.baseRent > maxRent) {
+      if (maxRent > 0 && item.fees.baseRent > maxRent) {
         return false;
       }
       // 3. Search by User/Agent or Listing
@@ -3303,7 +3303,7 @@ export function App() {
     setSelectedState('All States');
     setSelectedCity('All Delta Cities');
     setSelectedType('All Property Types');
-    setMaxRent(5000000);
+    setMaxRent(0);
     setSearchQuery('');
   };
 
