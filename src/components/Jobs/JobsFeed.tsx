@@ -39,6 +39,7 @@ import {
 } from '../../services/jobService';
 import { isListingVisibleInPublicFeed } from '../../utils/listingLifecycle';
 import { ACTIVE_NIGERIAN_STATES, getCityOptionsForState, statesMatch } from '../../data/nigeriaLocations';
+import { recordJobEngagement } from '../../utils/userInterests';
 import { CustomDropdown } from '../UI/CustomDropdown';
 import { ShareSheetModal, SharePayload } from '../UI/ShareSheetModal';
 
@@ -82,6 +83,18 @@ export const JobsFeed: React.FC<JobsFeedProps> = ({
       setSelectedCity('All Delta Cities');
     }
   }, [currentUser?.id, currentUser?.operatingState, currentUser?.state]);
+
+  // Track job search & filter engagements for personalized real-time alerts
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      recordJobEngagement({
+        city: selectedCity,
+        roleType: selectedRoleType,
+        query: searchQuery,
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [selectedCity, selectedRoleType, searchQuery]);
 
   // Modals & Drawers
   const [activeJobDetails, setActiveJobDetails] = useState<JobListing | null>(null);

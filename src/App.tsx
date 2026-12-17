@@ -33,6 +33,12 @@ import { PropertyFeed } from './components/Feed/PropertyFeed';
 import { FilterBar } from './components/Feed/FilterBar';
 import { matchesLocation } from './utils/locationMatcher';
 import { statesMatch } from './data/nigeriaLocations';
+import {
+  recordSearchEngagement,
+  recordListingEngagement,
+  matchesListingInterests,
+  matchesJobInterests,
+} from './utils/userInterests';
 import { isListingVisibleInPublicFeed, getListingLifecycleInfo } from './utils/listingLifecycle';
 import { AgentDashboard } from './components/Agent/AgentDashboard';
 import { FALLBACK_PROPERTY_IMAGES } from './utils/mediaStorage';
@@ -781,6 +787,22 @@ export function App() {
     }
   }, [currentUser?.id, currentUser?.operatingState, currentUser?.state]);
 
+  // Track user search & filter engagements and keep Web Push interests synced
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      recordSearchEngagement({
+        city: selectedCity,
+        propertyType: selectedType,
+        query: searchQuery,
+        maxRent,
+      });
+      if (currentUser?.id && currentUser.id !== 'GUEST_USER' && currentUser.id !== 'DT-USR-GUEST') {
+        syncUserPushSubscription(currentUser, resolveUserPersona(currentUser)).catch(() => {});
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [selectedCity, selectedType, searchQuery, maxRent, currentUser]);
+
   // Modals & Navigation state
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isBecomeAgentOpen, setIsBecomeAgentOpen] = useState(false);
@@ -1027,8 +1049,13 @@ export function App() {
           !hasNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, event.listing.id)
         ) {
           recordNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, event.listing.id);
-          const title = `🏡 New Property in ${event.listing.city}!`;
-          const body = `"${event.listing.title}" was just listed. Tap to view.`;
+          const interestMatch = matchesListingInterests(event.listing);
+          const title = interestMatch.matched
+            ? `🎯 Match for you in ${event.listing.city}!`
+            : `🏡 New Property in ${event.listing.city}!`;
+          const body = interestMatch.matched && interestMatch.reason
+            ? `"${event.listing.title}" — ${interestMatch.reason}. Tap to view.`
+            : `"${event.listing.title}" was just listed. Tap to view.`;
           setPushNotification({
             title,
             body,
@@ -1164,8 +1191,19 @@ export function App() {
                   const jobTitle = changedRow.title || jobData.title || 'New Job Opening';
                   const jobCity = changedRow.city || jobData.city || 'Delta State';
                   const company = jobData.companyName || changedRow.agent?.agencyName || 'Verified Employer';
-                  const notifTitle = `💼 New Job in ${jobCity}!`;
-                  const notifBody = `"${jobTitle}" at ${company} was just posted. Tap to apply.`;
+                  const jobMatch = matchesJobInterests({
+                    city: jobCity,
+                    category: jobData.category,
+                    roleType: jobData.roleType,
+                    title: jobTitle,
+                    summary: jobData.summary,
+                  });
+                  const notifTitle = jobMatch.matched
+                    ? `🎯 Job Match in ${jobCity}!`
+                    : `💼 New Job in ${jobCity}!`;
+                  const notifBody = jobMatch.matched && jobMatch.reason
+                    ? `"${jobTitle}" at ${company} (${jobMatch.reason}). Tap to apply.`
+                    : `"${jobTitle}" at ${company} was just posted. Tap to apply.`;
                   setPushNotification({
                     title: notifTitle,
                     body: notifBody,
@@ -1456,8 +1494,20 @@ export function App() {
                   recordNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, rowId);
                   const city = newRow.city || 'Delta State';
                   const title = newRow.title || 'Verified Property';
-                  const notifTitle = `🏡 New Property in ${city}!`;
-                  const notifBody = `"${title}" was just listed by an agent. Tap to view.`;
+                  const interestMatch = matchesListingInterests({
+                    city,
+                    neighborhood: newRow.neighborhood,
+                    propertyType: newRow.property_type,
+                    title,
+                    description: newRow.description,
+                    fees: newRow.fees,
+                  });
+                  const notifTitle = interestMatch.matched
+                    ? `🎯 Match for you in ${city}!`
+                    : `🏡 New Property in ${city}!`;
+                  const notifBody = interestMatch.matched && interestMatch.reason
+                    ? `"${title}" — ${interestMatch.reason}. Tap to view.`
+                    : `"${title}" was just listed by an agent. Tap to view.`;
                   setPushNotification({
                     title: notifTitle,
                     body: notifBody,
@@ -1723,12 +1773,21 @@ export function App() {
 
       if (unseenRecent.length > 0) {
         unseenRecent.forEach((l) => recordNotifiedItem(NOTIFIED_NEW_LISTINGS_KEY, l.id));
-        const newest = unseenRecent[0];
+        const ranked = [...unseenRecent].sort(
+          (a, b) => matchesListingInterests(b).score - matchesListingInterests(a).score
+        );
+        const newest = ranked[0];
+        const matchInfo = matchesListingInterests(newest);
         const notifTitle =
           unseenRecent.length > 1
-            ? `🏡 ${unseenRecent.length} New Properties on Setlla!`
+            ? `🏡 ${unseenRecent.length} New Properties in ${newest.state || userTargetState}!`
+            : matchInfo.matched
+            ? `🎯 Match for you in ${newest.city}!`
             : `🏡 New Property in ${newest.city}!`;
-        const notifBody = `"${newest.title}" (${newest.neighborhood ? `${newest.neighborhood}, ` : ''}${newest.city}) is now available.`;
+        const notifBody =
+          matchInfo.matched && matchInfo.reason
+            ? `"${newest.title}" — ${matchInfo.reason}.`
+            : `"${newest.title}" (${newest.neighborhood ? `${newest.neighborhood}, ` : ''}${newest.city}) is now available.`;
         setPushNotification({
           eventKey: `catchup_listing_${newest.id}`,
           title: notifTitle,
@@ -2464,6 +2523,11 @@ export function App() {
 
   // Handler: Toggle saved/bookmarked property
   const handleToggleSaveProperty = (propId: string) => {
+    const isAdding = !savedPropertyIds.includes(propId);
+    if (isAdding) {
+      const target = listings.find((l) => l.id === propId);
+      if (target) recordListingEngagement(target);
+    }
     setSavedPropertyIds((prev) =>
       prev.includes(propId) ? prev.filter((id) => id !== propId) : [...prev, propId]
     );
@@ -2690,6 +2754,13 @@ export function App() {
         { action: 'open', title: 'View Property' },
         { action: 'dismiss', title: 'Close' },
       ],
+      listingMeta: {
+        city: newListing.city,
+        neighborhood: newListing.neighborhood,
+        propertyType: newListing.propertyType,
+        title: newListing.title,
+        baseRent: newListing.fees?.baseRent,
+      },
     }).catch(() => {});
 
     // Notify the agent that their property listing has been successfully published
@@ -2783,6 +2854,7 @@ export function App() {
   // Centralized booking opener with auth guard:
   // If user is a guest/unauthenticated, prompt signup and remember listing to resume!
   const handleOpenBooking = (listing: PropertyListing) => {
+    recordListingEngagement(listing);
     if (!isAuthenticated) {
       setPendingBookingListing(listing);
       setSignupNotice({
